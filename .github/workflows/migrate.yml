@@ -1,0 +1,32 @@
+name: Pindah Release Otomatis
+on:
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pindahkan Semua Release
+        env:
+          GH_TOKEN: ${{ secrets.MY_TOKEN }}
+        run: |
+          mkdir temp && cd temp
+          # Mengambil daftar tag dari yang paling lama ke terbaru agar urutan rilis rapi
+          TAGS=$(gh release list -R Nerfonly/compiler-nub --json tagName -q '.[].tagName' | tac)
+          
+          for TAG in $TAGS; do
+            echo "Memindahkan tag: $TAG"
+            mkdir "$TAG" && cd "$TAG"
+            
+            # Mengambil judul dan deskripsi asli dari release lama
+            TITLE=$(gh release view "$TAG" -R Nerfonly/compiler-nub --json name -q '.name')
+            gh release view "$TAG" -R Nerfonly/compiler-nub --json body -q '.body' > notes.txt
+            
+            # Mengunduh file asset (tanpa mengunduh source code zip/tar bawaan)
+            gh release download "$TAG" -R Nerfonly/compiler-nub
+            
+            # Membuat release baru dengan judul dan catatan asli
+            gh release create "$TAG" * --exclude "notes.txt" --repo ${{ github.repository }} --title "$TITLE" --notes-file notes.txt
+            
+            cd ..
+          done
