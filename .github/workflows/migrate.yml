@@ -1,4 +1,5 @@
-name: Pindah Release Otomatis
+name: Migrate Releases
+
 on:
   workflow_dispatch:
 
@@ -6,7 +7,7 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     steps:
-      - name: Pindahkan Semua Release
+      - name: Migrate releases from source repository
         env:
           GH_TOKEN: ${{ secrets.MY_TOKEN }}
         run: |
@@ -14,17 +15,13 @@ jobs:
           TAGS=$(gh release list -R Nerfonly/compiler-nub --json tagName -q '.[].tagName' | tac)
           
           for TAG in $TAGS; do
-            echo "Memindahkan tag: $TAG"
+            echo "Migrating release tag: $TAG"
             mkdir "$TAG" && cd "$TAG"
             
-            # Menyimpan judul dan catatan ke folder induk (../) agar tidak tercampur dengan file aset
             TITLE=$(gh release view "$TAG" -R Nerfonly/compiler-nub --json name -q '.name')
             gh release view "$TAG" -R Nerfonly/compiler-nub --json body -q '.body' > ../notes.txt
             
-            # Mengunduh file asset
             gh release download "$TAG" -R Nerfonly/compiler-nub
-            
-            # Membuat release baru dengan judul dan catatan asli
             gh release create "$TAG" * --repo ${{ github.repository }} --title "$TITLE" --notes-file ../notes.txt
             
             cd ..
